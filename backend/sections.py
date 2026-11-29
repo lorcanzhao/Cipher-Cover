@@ -1,7 +1,7 @@
 """The policy wording and the claims manual, split into numbered sections."""
 
 import re
-from typing import Any
+from typing import TypedDict
 
 from fastapi import HTTPException
 
@@ -12,7 +12,14 @@ NAMES = {"wording": "Section", "manual": "Manual"}
 HEADING = re.compile(r"^## (\d+)\. (.+)$", re.MULTILINE)
 
 
-def sections(source: str) -> list[dict[str, Any]]:
+class Section(TypedDict):
+    id: str
+    number: int
+    title: str
+    text: str
+
+
+def sections(source: str) -> list[Section]:
     """Split a document on its numbered headings, or raise 404."""
     if source not in FILES:
         raise HTTPException(404, f"There is no document {source}.")

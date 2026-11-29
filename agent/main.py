@@ -5,12 +5,14 @@ every step (agent/checkpoints.py), so run() starts a claim and resume() carries
 one on: after a stop, or with the sign-off it was waiting for.
 """
 
+import atexit
 import os
 import random
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+from functools import cache
 from typing import Any, Literal
 
 import httpx
@@ -106,9 +108,12 @@ class Line(BaseModel):
     )
 
 
-def backend() -> httpx.Client:
-    """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=30)
+@cache
+def backend() -> nullcontext[httpx.Client]:
+    """Reuse one HTTP connection pool for requests to the loopback API."""
+    client = httpx.Client(base_url=BACKEND_URL, timeout=30, trust_env=False)
+    atexit.register(client.close)
+    return nullcontext(client)
 
 
 def call(
@@ -211,6 +216,12 @@ def list_sections(source: Literal["wording", "manual"]) -> Any:
 
 
 @tool
+def search_sections(topics: list[str]) -> Any:
+    """Find required and optional sections using the claim type and known topics."""
+    return call("POST", f"/api/runs/{run_id()}/sections/search", {"topics": topics})
+
+
+@tool
 def read_section(source: Literal["wording", "manual"], number: int) -> Any:
     """Read one section of the policy wording or the claims manual."""
     path = f"/api/documents/{source}/sections/{number}"
@@ -259,6 +270,7 @@ TOOLS = [
     get_policy,
     get_customer_history,
     list_sections,
+    search_sections,
     read_section,
     calculate_payout,
     record_decision,
@@ -266,7 +278,14 @@ TOOLS = [
 # Tools that only read: the graph runs a step's reads side by side.
 READS = frozenset(
     t.name
-    for t in (get_claim, get_policy, get_customer_history, list_sections, read_section)
+    for t in (
+        get_claim,
+        get_policy,
+        get_customer_history,
+        list_sections,
+        search_sections,
+        read_section,
+    )
 )
 
 
@@ -296,11 +315,14 @@ def tokens(message: AIMessage) -> int:
 def steps(message: BaseMessage) -> list[Step]:
     """Describe one message as trace steps."""
     if isinstance(message, ToolMessage):
+        result = (
+            message.text if message.name == "search_sections" else message.text[:400]
+        )
         return [
             {
                 "kind": "tool_result",
                 "name": message.name or "",
-                "detail": {"result": message.text[:400]},
+                "detail": {"result": result},
             }
         ]
     if isinstance(message, AIMessage) and message.tool_calls:

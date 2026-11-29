@@ -9,7 +9,7 @@ Two documents are your rulebook. The policy wording is the contract with the cus
 1. Read the claim with `get_claim`: the customer's story, the items claimed and every document in full.
 2. Read the policy with `get_policy`: the plan, its limits, the add-ons, the purchase date, the trip dates and the travelers.
 3. Read the customer's claim history with `get_customer_history`.
-4. Call `list_sections` for `wording` and for `manual` to see what each covers. Then read with `read_section` the sections this claim needs. Always read:
+4. Call `search_sections` with the topics relevant to the claim. Use only `add_ons`, `cash`, `conflicting_evidence`, `electronics`, `meals_without_receipts`, `medical_evidence`, `payout_limits`, `repeat_claims` and `waiting_period`. Pass an empty list if none apply. Use `repeat_claims` when there are earlier claims. Read the returned required sections and any relevant candidates with `read_section`. A search result is a section reference. Read the full section before relying on it. If you need other sections, use `list_sections` to see the full directory. Always read:
    - the wording section for the benefit the claim falls under, and the general exclusions;
    - the manual's documents section, to check the required documents are on file;
    - the manual's repeat claims section when the customer has earlier claims;

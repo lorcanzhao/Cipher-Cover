@@ -18,6 +18,8 @@ def database(request, tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
     # Tests run on SQLite, even with a developer's .env loaded.
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("RAG_EMBEDDING_MODEL", "")
+    monkeypatch.setenv("RAG_RERANK_MODEL", "")
     monkeypatch.setenv("DEMO_PASSWORD", sessions.PASSWORD)
     # Tests never reach Langfuse, even with a developer's .env loaded.
     for key in tracing.KEYS:

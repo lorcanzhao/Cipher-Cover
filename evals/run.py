@@ -179,7 +179,11 @@ def evaluate(  # noqa: PLR0913 - each is one switch of the command line
         "tiny": tiny,
         "started_at": clock.stamp(),
     }
-    with backend_for(data, medical):
+    retrieval = environment(RAG_EMBEDDING_MODEL="", RAG_RERANK_MODEL="")
+    with (
+        retrieval if isinstance(llm, ScriptedModel) else nullcontext(),
+        backend_for(data, medical),
+    ):
         with db.connect() as conn:
             company = db.reference(conn, "company", TENANT)
         seconds = company["agent_run_timeout_seconds"]

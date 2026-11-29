@@ -76,6 +76,7 @@ CLAIM_AGENT = frozenset(
         "get_customer_history",
         "list_sections",
         "read_section",
+        "search_sections",
         "calculate_payout",
         "record_decision",
         "pay_claim",

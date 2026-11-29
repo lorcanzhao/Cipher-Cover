@@ -74,7 +74,12 @@ def counts(claim_id):
 
 def test_a_stopped_claim_carries_on_from_its_last_step(monkeypatch):
     run_id = start_stopped("CLM-1001", StopsAt(at=4))
-    assert calls(run_id) == ["get_claim", "get_policy", "get_customer_history"]
+    assert calls(run_id) == [
+        "get_claim",
+        "get_policy",
+        "get_customer_history",
+        "search_sections",
+    ]
     restart(monkeypatch)
     assert run_row(run_id)["status"] == "interrupted"
     claim = client.get("/api/claims/CLM-1001").json()
@@ -89,6 +94,7 @@ def test_a_stopped_claim_carries_on_from_its_last_step(monkeypatch):
         "get_claim",
         "get_policy",
         "get_customer_history",
+        "search_sections",
         "read_section",
         "calculate_payout",
         "record_decision",

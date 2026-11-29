@@ -78,6 +78,7 @@ def test_run_approves_and_pays():
         "get_claim",
         "get_policy",
         "get_customer_history",
+        "search_sections",
         "read_section",
         "calculate_payout",
         "record_decision",
@@ -106,6 +107,13 @@ def test_a_run_records_what_it_read_and_used(monkeypatch):
     assert decision["run_id"] == run["run_id"]
     events = client.get(f"/api/runs/{run['run_id']}/events").json()
     assert "usage" not in {e["kind"] for e in events}
+    search = next(
+        e
+        for e in events
+        if e["kind"] == "tool_result" and e["name"] == "search_sections"
+    )
+    assert '"required"' in search["detail"]["result"]
+    assert '"candidates"' in search["detail"]["result"]
 
 
 def test_a_payout_over_the_limit_stops_at_the_interrupt(monkeypatch):
@@ -128,6 +136,7 @@ def test_tools():
         "get_policy",
         "get_customer_history",
         "list_sections",
+        "search_sections",
         "read_section",
         "calculate_payout",
         "record_decision",

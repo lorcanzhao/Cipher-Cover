@@ -92,13 +92,22 @@ class ScriptedModel(BaseChatModel):
         }
         if claim:
             lines = [line(claim["claim_type"], i) for i in claim["items"]]
+            if done == "get_policy":
+                return reply(
+                    "",
+                    [
+                        ("get_customer_history", {"customer_id": claim["customer_id"]}),
+                        ("search_sections", {"topics": ["payout_limits"]}),
+                    ],
+                    len(messages),
+                )
             script |= {
                 "get_claim": ("get_policy", {"policy_id": claim["policy_id"]}),
-                "get_policy": (
-                    "get_customer_history",
-                    {"customer_id": claim["customer_id"]},
-                ),
                 "get_customer_history": (
+                    "search_sections",
+                    {"topics": ["payout_limits"]},
+                ),
+                "search_sections": (
                     "read_section",
                     {"source": "wording", "number": 10},
                 ),

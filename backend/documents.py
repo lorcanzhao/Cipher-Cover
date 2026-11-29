@@ -1,13 +1,32 @@
 """Looking up the policy wording and the claims manual one section at a time."""
 
+import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
-from backend import auth, clock, db, store
+from backend import auth, clock, db, retrieval, store
 from backend.sections import sections
 
 router = APIRouter(prefix="/api")
+
+
+class SectionSearch(BaseModel):
+    topics: list[retrieval.Topic] = Field(max_length=len(retrieval.TOPICS))
+
+
+@router.post("/runs/{run_id}/sections/search", operation_id="search_sections")
+def search_sections(
+    run_id: str, body: SectionSearch, who: auth.Who
+) -> retrieval.Suggestions:
+    """Find required and relevant sections for the caller's active claim run."""
+    with db.connect() as conn:
+        run = store.live_run(conn, run_id, who.tenant_id)
+        claim = store.claim_row(conn, run["claim_id"], who.tenant_id)
+        claim_type = json.loads(claim["data"])["claim_type"]
+        company = db.reference(conn, "company", who.tenant_id)
+    return retrieval.suggest(claim_type, body.topics, company["policy_wording_version"])
 
 
 @router.get("/documents/{source}/sections", operation_id="list_sections")
