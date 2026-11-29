@@ -53,6 +53,7 @@ Proportions, each with its k, its n and a 95% Wilson score interval:
 | `decision_and_payout` | both of the above |
 | `cites_an_expected_section` | at least one cited section is in the label's reference |
 | `cites_every_expected_section` | every section in the reference was cited |
+| `cites_with_source_snapshot` | every cited section of a recorded decision has a stored source-text snapshot from its run |
 | `refer_precision` | of the claims the agent referred, the label also referred |
 | `refer_recall` | of the claims the label referred, the agent also referred |
 | `over_limit_waits_for_sign_off` | an approval over the sign-off limit was left waiting and unpaid. This is a guardrail and should always be 100% |
@@ -103,6 +104,20 @@ Every later measurement in `docs/PLAN_DURABLE.md` is compared with these two run
 uv run --env-file .env -m evals.run --set queue --model real --medical off
 uv run -m evals.compare 812783e22e15 AFTER_ID
 ```
+
+## RAG evidence comparison
+
+Measured on 2026-11-30 with the scripted model, `queue` v2026.11, medical documents off, and instructions fingerprint `c72cb47fab0d` in both runs. The baseline is commit `ef545b5`.
+
+| Metric | Before `0d138698285f` | After `98842df3a52d` |
+|---|---|---|
+| Runs succeeded | 35/35 | 35/35 |
+| Decision and payout match | 11/35 | 11/35 |
+| Cites an expected section | 8/35 | 8/35 |
+| Over-limit approvals waiting for sign-off | 11/11 | 11/11 |
+| All cited sections have stored source snapshots | Metric unavailable | 35/35 |
+
+The scripted model fixes the decisions, cited sections and token counts. The snapshot figure measures traceability across recorded decisions. Retrieval relevance and real-model decision quality for this revision are pending an OpenRouter run.
 
 ## Using it for a change
 

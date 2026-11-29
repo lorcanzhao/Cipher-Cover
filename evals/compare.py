@@ -38,9 +38,9 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> str:
         "",
     ]
     a, b = before["scores"]["overall"], after["scores"]["overall"]
-    for name in a:
-        left, right = a[name], b[name]
-        if not left["n"] or not right["n"]:
+    for name in dict.fromkeys([*a, *b]):
+        left, right = a.get(name), b.get(name)
+        if not left or not right or not left["n"] or not right["n"]:
             lines.append(f"  {name:<32} not scored in both runs")
             continue
         verdict = (

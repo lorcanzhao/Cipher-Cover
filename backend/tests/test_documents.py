@@ -1,6 +1,8 @@
+from hashlib import sha256
+
 import httpx
 
-from backend import db, retrieval_models, runs, store
+from backend import db, retrieval_models, runs, seed, store
 from backend.tests import sessions
 
 client = sessions.client()
@@ -26,6 +28,8 @@ def test_read_one_section_records_the_read():
     ).json()
     assert response["id"] == "manual-9"
     assert response["text"].startswith("## 9. Repeat claims")
+    assert response["filename"] == "claims_manual.md"
+    assert response["sha256"] == sha256(response["text"].encode("utf-8")).hexdigest()
     assert "## 10." not in response["text"]
     with db.connect() as conn:
         reads = conn.execute("SELECT section_id FROM section_reads").fetchall()
@@ -49,7 +53,9 @@ def test_a_person_cannot_read_on_a_run():
     assert client.get(path, params={"run_id": run_id}).status_code == 403
 
 
-def test_search_recommends_and_only_a_read_counts_as_evidence():
+def test_search_recommends_and_only_the_text_read_counts_as_evidence(
+    tmp_path, monkeypatch
+):
     run_id = runs.begin("CLM-1001", sessions.TENANT)
     headers = sessions.claim_agent(run_id)
     found = client.post(
@@ -70,6 +76,7 @@ def test_search_recommends_and_only_a_read_counts_as_evidence():
     assert result["candidates"][0] == {
         "id": "manual-10",
         "source": "manual",
+        "filename": "claims_manual.md",
         "number": 10,
         "title": "Meals without receipts",
     }
@@ -85,15 +92,28 @@ def test_search_recommends_and_only_a_read_counts_as_evidence():
     }
     path = "/api/claims/CLM-1001/decision"
     assert client.post(path, json=decision, headers=headers).status_code == 409
-    assert (
-        client.get(
-            "/api/documents/manual/sections/10",
-            params={"run_id": run_id},
-            headers=headers,
-        ).status_code
-        == 200
+    read = client.get(
+        "/api/documents/manual/sections/10",
+        params={"run_id": run_id},
+        headers=headers,
     )
+    assert read.status_code == 200
+    original = seed.data_dir() / "claims_manual.md"
+    changed = original.read_text(encoding="utf-8").replace(
+        "## 10. Meals without receipts",
+        "## 10. Meals without receipts\n\nRevised text.",
+    )
+    (tmp_path / original.name).write_text(changed, encoding="utf-8")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
     assert client.post(path, json=decision, headers=headers).status_code == 200
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert claim["decisions"][0]["evidence"] == [read.json()]
+    assert (
+        client.get("/api/claims/CLM-1001", headers=headers).json()["decisions"][0][
+            "evidence"
+        ]
+        == []
+    )
 
 
 def test_search_requires_own_live_run_and_known_topics():

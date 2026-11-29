@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend import auth, clock, db, retrieval, store
-from backend.sections import sections
+from backend.sections import sections, snapshot
 
 router = APIRouter(prefix="/api")
 
@@ -51,11 +51,18 @@ def read_section(
     found = [s for s in sections(source) if s["number"] == number]
     if not found:
         raise HTTPException(404, f"There is no section {number} in the {source}.")
+    evidence = snapshot(source, found[0])
     with db.connect() as conn:
         store.live_run(conn, run_id, who.tenant_id)
         conn.execute(
-            "INSERT INTO section_reads (run_id, section_id, created_at, tenant_id)"
-            " VALUES (?, ?, ?, ?)",
-            (run_id, found[0]["id"], clock.stamp(), who.tenant_id),
+            "INSERT INTO section_reads (run_id, section_id, created_at, tenant_id,"
+            " evidence) VALUES (?, ?, ?, ?, ?)",
+            (
+                run_id,
+                evidence["id"],
+                clock.stamp(),
+                who.tenant_id,
+                json.dumps(evidence),
+            ),
         )
-    return {"id": found[0]["id"], "title": found[0]["title"], "text": found[0]["text"]}
+    return dict(evidence)

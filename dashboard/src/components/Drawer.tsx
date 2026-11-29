@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, type Claim, type Policy, type Run, type Section } from "../api";
+import {
+  api,
+  type Claim,
+  type Evidence,
+  type Policy,
+  type Run,
+  type Section,
+} from "../api";
 import {
   ATTEMPT_LABELS,
   count,
@@ -91,15 +98,32 @@ function Documents({ claim }: Readonly<{ claim: Claim }>) {
 
 function SectionList({
   sections,
+  evidence = [],
   label: name,
-}: Readonly<{ sections: Section[]; label: string }>) {
+}: Readonly<{ sections: Section[]; evidence?: Evidence[]; label: string }>) {
   return (
     <ul className="sections" aria-label={name}>
-      {sections.map((section) => (
-        <li key={section.id}>
-          <span className="mono">{section.id}</span> {section.title}
-        </li>
-      ))}
+      {sections.map((section) => {
+        const source = evidence.find((item) => item.id === section.id);
+        const title = (
+          <>
+            <span className="mono">{section.id}</span> {section.title}
+          </>
+        );
+        return (
+          <li key={section.id}>
+            {source ? (
+              <details className="decision-evidence">
+                <summary>{title}</summary>
+                <p className="muted mono">{source.filename}</p>
+                <p className="evidence-text">{source.text}</p>
+              </details>
+            ) : (
+              title
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -207,8 +231,12 @@ function DecisionTab({
       )}
       <section className="section">
         <h3>Sections relied on</h3>
-        <SectionList sections={decision.sections} label="Sections relied on" />
         <p className="accent">{decision.reason}</p>
+        <SectionList
+          sections={decision.sections}
+          evidence={decision.evidence}
+          label="Sections relied on"
+        />
         <p className="muted mono">
           {decision.model} · wording {decision.wording_version}
         </p>

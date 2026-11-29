@@ -140,6 +140,9 @@ def work(claim_id: str, llm: BaseChatModel, seconds: float) -> dict[str, Any]:
         "decision": decision["decision"] if decision else "",
         "payout_cents": decision["payout_cents"] if decision else 0,
         "sections": json.loads(decision["sections"]) if decision else [],
+        "evidence_sections": [
+            s["id"] for s in json.loads(decision["evidence"] if decision else "[]")
+        ],
         "paid_cents": paid,
     }
 

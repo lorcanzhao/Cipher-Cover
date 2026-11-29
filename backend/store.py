@@ -66,7 +66,7 @@ def set_state(conn: db.Connection, claim_id: str, state: str) -> None:
     )
 
 
-def decision_view(row: db.Row) -> dict[str, Any]:
+def decision_view(row: db.Row, *, include_evidence: bool = True) -> dict[str, Any]:
     """Return a decision row for the API."""
     return {
         "decision": row["decision"],
@@ -81,6 +81,7 @@ def decision_view(row: db.Row) -> dict[str, Any]:
         "model": row["model"],
         "wording_version": row["wording_version"],
         "created_at": row["created_at"],
+        "evidence": json.loads(row["evidence"]) if include_evidence else [],
     }
 
 

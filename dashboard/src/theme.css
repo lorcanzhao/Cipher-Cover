@@ -303,6 +303,15 @@ select {
   align-items: start;
 }
 
+.decision-evidence summary {
+  cursor: pointer;
+}
+
+.evidence-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .column {
   padding: 16px;
   border-radius: var(--radius-panel);

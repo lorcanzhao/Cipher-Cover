@@ -146,7 +146,10 @@ def get_claim(claim_id: str, who: auth.Who) -> dict[str, Any]:
             "story": data["story"],
             "items": data["items"],
             "documents": documents,
-            "decisions": [store.decision_view(d) for d in decisions],
+            "decisions": [
+                store.decision_view(d, include_evidence=not who.agent)
+                for d in decisions
+            ],
             "runs": [store.run_view(conn, r, read.get(r["run_id"], [])) for r in runs],
             "sendbacks": [dict(s) for s in sendbacks],
             "signoffs": [

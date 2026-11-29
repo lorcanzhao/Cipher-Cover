@@ -52,11 +52,15 @@ def holds(conn: db.Connection, who: auth.Principal, run_id: str, claim_id: str) 
         raise HTTPException(403, f"This token is not for run {run_id}.")
 
 
-def cited(conn: db.Connection, run_id: str, ids: list[str]) -> str:
-    """Return the cited sections as text, or refuse what the run never read."""
+def cited(conn: db.Connection, run_id: str, ids: list[str]) -> tuple[str, str]:
+    """Return cited titles and their stored evidence, or refuse unread sections."""
     if not ids:
         raise HTTPException(409, "Cite at least one section you relied on.")
-    read = store.read_sections(conn, run_id)
+    rows = conn.execute(
+        "SELECT section_id, evidence FROM section_reads WHERE run_id = ? ORDER BY id",
+        (run_id,),
+    ).fetchall()
+    read = {r["section_id"]: json.loads(r["evidence"]) for r in rows}
     unread = [s for s in ids if s not in read]
     if unread:
         raise HTTPException(
@@ -64,7 +68,8 @@ def cited(conn: db.Connection, run_id: str, ids: list[str]) -> str:
             f"Section {', '.join(unread)} was not read on this run."
             " Read it with read_section before you cite it.",
         )
-    return "; ".join(sections.title(s) for s in ids)
+    evidence = [read[s] for s in dict.fromkeys(ids) if read[s]]
+    return "; ".join(sections.title(s) for s in ids), json.dumps(evidence)
 
 
 def repeated(conn: db.Connection, claim_id: str, body: Decision) -> bool:
@@ -147,7 +152,7 @@ def record_decision(claim_id: str, body: Decision, who: auth.Who) -> dict[str, A
             raise HTTPException(409, f"Claim {claim_id} is already decided.")
         if not body.reason.strip():
             raise HTTPException(409, "The reason is missing.")
-        section = cited(conn, body.run_id, body.sections)
+        section, evidence = cited(conn, body.run_id, body.sections)
         amount = db.cents(body.payout)
         steps: list[dict[str, Any]] = []
         if body.decision == "approve":
@@ -166,8 +171,8 @@ def record_decision(claim_id: str, body: Decision, who: auth.Who) -> dict[str, A
         wording = company["policy_wording_version"]
         conn.execute(
             "INSERT INTO decisions (claim_id, decision, payout_cents, reason, section,"
-            " steps, model, wording_version, created_at, sections, run_id, tenant_id)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " steps, model, wording_version, created_at, sections, run_id, tenant_id,"
+            " evidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 claim_id,
                 body.decision,
@@ -181,6 +186,7 @@ def record_decision(claim_id: str, body: Decision, who: auth.Who) -> dict[str, A
                 json.dumps(body.sections),
                 body.run_id,
                 who.tenant_id,
+                evidence,
             ),
         )
         over = body.decision == "approve" and amount > limit_cents(conn, who.tenant_id)

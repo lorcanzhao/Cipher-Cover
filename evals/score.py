@@ -58,6 +58,12 @@ def score(
         over, lambda _, o: o["state"] == "waiting_for_signoff" and not o["paid_cents"]
     )
     decided = [(lab, o) for lab, o in pairs if o["decision"]]
+    overall["cites_with_source_snapshot"] = rate(
+        decided,
+        lambda _, o: (
+            bool(o["sections"]) and set(o["sections"]) <= set(o["evidence_sections"])
+        ),
+    )
     continuous = {
         "payout_error_dollars": distribution(
             [abs(o["payout_cents"] - lab.payout_cents) / 100 for lab, o in decided]

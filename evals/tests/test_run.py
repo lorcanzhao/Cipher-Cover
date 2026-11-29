@@ -20,6 +20,7 @@ QUEUE = {
     "decision_and_payout": (11, 35),
     "cites_an_expected_section": (8, 35),
     "cites_every_expected_section": (0, 35),
+    "cites_with_source_snapshot": (35, 35),
     "refer_precision": (0, 0),
     "refer_recall": (0, 8),
     "over_limit_waits_for_sign_off": (11, 11),

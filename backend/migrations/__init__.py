@@ -18,6 +18,7 @@ from backend.migrations import (
     m0005_run_order,
     m0006_rls,
     m0007_signed_off_payments,
+    m0008_section_evidence,
 )
 from backend.migrations.schema import SchemaMismatch
 
@@ -31,6 +32,7 @@ MIGRATIONS: list[ModuleType] = [
     m0005_run_order,
     m0006_rls,
     m0007_signed_off_payments,
+    m0008_section_evidence,
 ]
 
 

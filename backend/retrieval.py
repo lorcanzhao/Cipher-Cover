@@ -9,7 +9,7 @@ from typing import Literal, TypedDict, get_args
 import httpx
 
 from backend import retrieval_models
-from backend.sections import Section, sections
+from backend.sections import FILES, Section, sections
 
 Topic = Literal[
     "add_ons",
@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 class Reference(TypedDict):
     id: str
     source: str
+    filename: str
     number: int
     title: str
 
@@ -147,9 +148,11 @@ def suggest(claim_type: str, topics: list[Topic], wording_version: str) -> Sugge
 
 def entry(section: Section) -> Reference:
     """Return the metadata needed to read and cite a result."""
+    source = section["id"].split("-", 1)[0]
     return {
         "id": section["id"],
-        "source": section["id"].split("-", 1)[0],
+        "source": source,
+        "filename": FILES[source],
         "number": section["number"],
         "title": section["title"],
     }

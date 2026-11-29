@@ -39,6 +39,15 @@ test("a decided claim shows the sections it read and relied on", async ({
   await expect(
     drawer.getByRole("list", { name: "Sections relied on" }),
   ).toContainText("wording-10 Section 10. How we work out your payment");
+  await drawer
+    .getByText("wording-10 Section 10. How we work out your payment")
+    .click();
+  await expect(
+    drawer.getByText("policy_wording.md", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText(/^## 10\. How we work out your payment/),
+  ).toBeVisible();
   await drawer.getByRole("tab", { name: "Trace" }).click();
   await expect(
     drawer.getByRole("list", { name: "Sections read" }),

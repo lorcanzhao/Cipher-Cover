@@ -48,11 +48,20 @@ export interface Decision {
   model: string;
   wording_version: string;
   created_at: string;
+  evidence?: Evidence[];
 }
 
 export interface Section {
   id: string;
   title: string;
+}
+
+export interface Evidence extends Section {
+  number: number;
+  source: "wording" | "manual";
+  filename: string;
+  sha256: string;
+  text: string;
 }
 
 export type RunStatus =

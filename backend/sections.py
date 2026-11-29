@@ -1,6 +1,7 @@
 """The policy wording and the claims manual, split into numbered sections."""
 
 import re
+from hashlib import sha256
 from typing import TypedDict
 
 from fastapi import HTTPException
@@ -17,6 +18,22 @@ class Section(TypedDict):
     number: int
     title: str
     text: str
+
+
+class Evidence(Section):
+    source: str
+    filename: str
+    sha256: str
+
+
+def snapshot(source: str, section: Section) -> Evidence:
+    """Identify the exact section text returned by a read."""
+    return {
+        **section,
+        "source": source,
+        "filename": FILES[source],
+        "sha256": sha256(section["text"].encode("utf-8")).hexdigest(),
+    }
 
 
 def sections(source: str) -> list[Section]:
