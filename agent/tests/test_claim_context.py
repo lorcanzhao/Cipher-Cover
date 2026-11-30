@@ -2,7 +2,7 @@ import json
 
 from langchain_core.messages import HumanMessage, ToolMessage
 
-from agent import claim_context
+from agent import claim_context, skills
 
 
 def tool_result(name, call_id, body):
@@ -37,3 +37,26 @@ def test_task_reads_authoritative_tool_results_and_compacts_duplicate_payloads()
     task = claim_context.messages(history, "CLM-1")[0]
     assert '"stage":"decision"' in task.text
     assert '"required_sections_pending":[]' in task.text
+
+
+def test_catalogue_ranks_applicable_skills_before_loading_their_guides():
+    assert skills.select("trip_delay", "coverage")[0] == "document_check"
+    assert skills.select("baggage", "coverage")[0] == "exclusion_check"
+    assert "payout_calculation" not in skills.select("trip_delay", "coverage")
+    assert skills.select("trip_delay", "decision")[-1] == "payout_calculation"
+    assert not skills.select("unknown", "decision")
+    assert "error" in skills.load_skill.invoke({"skill_id": "payout_calculation"})
+
+    history = [
+        HumanMessage("Claim CLM-1"),
+        tool_result("get_claim", "claim", {"claim_type": "trip_delay"}),
+    ]
+    task = claim_context.messages(history, "CLM-1", with_skills=True)[0].text
+    assert "document_check v1.0" in task
+    assert "carrier's confirmation" not in task
+    history.append(
+        tool_result("load_skill", "skill", {"id": "document_check", "version": "1.0"})
+    )
+    task = claim_context.messages(history, "CLM-1", with_skills=True)[0].text
+    assert '"loaded_skills":{"document_check":"1.0"}' in task
+    assert "Available skills" not in task

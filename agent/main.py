@@ -6,6 +6,7 @@ one on: after a stop, or with the sign-off it was waiting for.
 """
 
 import atexit
+import json
 import os
 import random
 import time
@@ -28,7 +29,7 @@ from langgraph.config import get_config
 from langgraph.types import Command
 from pydantic import BaseModel, Field, SecretStr
 
-from agent import checkpoints, claim_context, graph, tracing
+from agent import checkpoints, claim_context, graph, skills, tracing
 
 
 def load_settings(path: str | None = None) -> None:
@@ -318,11 +319,20 @@ def steps(message: BaseMessage) -> list[Step]:
         result = (
             message.text if message.name == "search_sections" else message.text[:400]
         )
+        detail: dict[str, Any] = {"result": result}
+        if message.name == "load_skill":
+            skill = json.loads(message.text)
+            if "id" in skill:
+                detail = {
+                    "result": f"Loaded {skill['id']} v{skill['version']}",
+                    "skill_id": skill["id"],
+                    "skill_version": skill["version"],
+                }
         return [
             {
                 "kind": "tool_result",
                 "name": message.name or "",
-                "detail": {"result": result},
+                "detail": detail,
             }
         ]
     if isinstance(message, AIMessage) and message.tool_calls:
@@ -374,7 +384,7 @@ def claim_graph(llm: BaseChatModel) -> Any:  # noqa: ANN401 - a compiled graph
     profile = claim_context.profile()
     return graph.build(
         llm,
-        TOOLS,
+        [*TOOLS, skills.load_skill] if profile == "skills" else TOOLS,
         call("GET", "/api/instructions")["claim"],
         limit=setting("CLAIM_STEP_LIMIT", 30),
         retry=retrying,

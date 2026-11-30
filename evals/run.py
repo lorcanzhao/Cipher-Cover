@@ -132,6 +132,11 @@ def work(claim_id: str, llm: BaseChatModel, seconds: float) -> dict[str, Any]:
             (claim_id,),
         ).fetchone()[0]
     return {
+        "skills_loaded": [
+            {"id": e["detail"]["skill_id"], "version": e["detail"]["skill_version"]}
+            for e in runs.events(run_id)
+            if "skill_version" in e["detail"]
+        ],
         "claim_id": claim_id,
         "status": run["status"],
         "failure": run["failure"],
@@ -250,7 +255,9 @@ def main_cli(argv: list[str] | None = None) -> dict[str, Any]:
     print(result["report"])
     if args.json:
         Path(args.json).write_text(
-            json.dumps({"meta": result["meta"], "scores": result["scores"]}, indent=2),
+            json.dumps(
+                {key: result[key] for key in ("meta", "scores", "rows")}, indent=2
+            ),
             encoding="utf-8",
         )
     return result

@@ -63,6 +63,10 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> str:
         left = before["scores"]["continuous"][name]["median"]
         right = after["scores"]["continuous"][name]["median"]
         lines.append(f"  median {name:<25} {left} -> {right}")
+    left_skills = before["scores"].get("skills_loaded", {})
+    right_skills = after["scores"].get("skills_loaded", {})
+    if left_skills or right_skills:
+        lines.append(f"  skills loaded: {left_skills} -> {right_skills}")
     return "\n".join(lines)
 
 

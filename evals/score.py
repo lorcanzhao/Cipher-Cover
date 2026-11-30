@@ -90,6 +90,9 @@ def score(
         "continuous": continuous,
         "slices": slices,
         "confusion": dict(sorted(confusion.items())),
+        "skills_loaded": dict(
+            Counter(s["id"] for _, o in pairs for s in o["skills_loaded"])
+        ),
     }
 
 

@@ -109,7 +109,9 @@ class Nodes:
             raise StepLimit(f"The claim reached its limit of {self.limit} model calls.")
         history = state["messages"]
         if self.profile != "baseline":
-            history = claim_context.messages(history, state["claim_id"])
+            history = claim_context.messages(
+                history, state["claim_id"], with_skills=self.profile == "skills"
+            )
         messages = [SystemMessage(self.prompt), *history]
         message = self.retry(lambda: self.bound.invoke(messages))
         return {"messages": [message], "model_calls": state["model_calls"] + 1}
@@ -118,6 +120,17 @@ class Nodes:
         """Run the tools the model asked for; a refusal goes back to the model."""
         message = state["messages"][-1]
         assert isinstance(message, AIMessage)  # noqa: S101 - think only routes here with tool calls
+        if self.profile == "skills" and any(
+            call["name"] == "load_skill" for call in message.tool_calls
+        ):
+            available = claim_context.Task(state["messages"]).available_skills()
+            config = {
+                **config,
+                "configurable": {
+                    **config.get("configurable", {}),
+                    "available_skills": available,
+                },
+            }
         results: list[ToolMessage] = []
         for batch in batches(message.tool_calls, self.reads):
             results += self.run(batch, config)

@@ -116,6 +116,44 @@ def test_a_run_records_what_it_read_and_used(monkeypatch):
     assert '"candidates"' in search["detail"]["result"]
 
 
+@pytest.mark.parametrize("profile", ["prompt", "skills"])
+def test_skill_loading_is_stage_scoped_and_visible_in_trace(monkeypatch, profile):
+    monkeypatch.setenv("CLAIM_PROFILE", profile)
+    messages = iter(
+        [
+            tool_call("get_claim", claim_id="CLM-1001"),
+            tool_call("load_skill", skill_id="payout_calculation"),
+            tool_call("load_skill", skill_id="document_check"),
+            tool_call("read_section", source="manual", number=5),
+            tool_call(
+                "record_decision",
+                claim_id="CLM-1001",
+                decision="refer",
+                payout=0,
+                reason="A handler should review the provided documents.",
+                sections=["manual-5"],
+            ),
+        ]
+    )
+    run = run_with(monkeypatch, "CLM-1001", StubModel(messages=messages))
+    assert run["status"] == "succeeded"
+    events = client.get(f"/api/runs/{run['run_id']}/events").json()
+    results = [
+        e["detail"]
+        for e in events
+        if e["kind"] == "tool_result" and e["name"] == "load_skill"
+    ]
+    assert "error" in results[0]["result"]
+    if profile == "skills":
+        assert results[1] == {
+            "result": "Loaded document_check v1.0",
+            "skill_id": "document_check",
+            "skill_version": "1.0",
+        }
+    else:
+        assert "There is no tool load_skill" in results[1]["result"]
+
+
 def test_a_payout_over_the_limit_stops_at_the_interrupt(monkeypatch):
     run = run_with(monkeypatch, "CLM-1011", ScriptedModel())
     assert run["status"] == "paused"

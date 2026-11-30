@@ -146,3 +146,15 @@ Measured on 2026-11-30 with the scripted model, the `queue` set and medical docu
 | Prompt | `0995616d286d` | `57ce1b883329` | 35/35 | 11/35 |
 
 The correct decision and payout count is fixed by the scripted model. The regression tests also check that the task summary follows the sections read and separates customer text from the generated task message.
+
+## Skill comparison
+
+The application defaults to `CLAIM_PROFILE=skills`. The `prompt` profile keeps the same task context and retrieval, and the `skills` profile adds the four registered guides. Successful loads record the skill ID and version on the case Trace. The stage catalogue only offers payout after the policy and required sections have been read. Baggage cases surface exclusions earlier in review than trip-delay cases.
+
+```bash
+uv run --env-file .env -m evals.run --set queue --model real --profile prompt
+uv run --env-file .env -m evals.run --set queue --model real --profile skills --json skills-results.json
+uv run -m evals.compare BEFORE_ID AFTER_ID
+```
+
+The exported rows include skill IDs and versions. The scripted queue model uses its fixed tools, so the online comparison is needed to measure how the model uses the guides and whether decisions improve. The skill regression uses authored calls to verify permitted and refused loads against the case Trace.
