@@ -125,3 +125,24 @@ The scripted model fixes the decisions, cited sections and token counts. The sna
 2. Make the change. An instruction change moves the fingerprint, and the report shows it.
 3. Run again and compare with `uv run -m evals.compare BEFORE_ID AFTER_ID`.
 4. Record both ids, the fingerprints and the comparison in `docs/STATUS.md`.
+
+## Claim Prompt and Context comparison
+
+`baseline` uses the original claim instructions and task message. `prompt` uses the revised claim instructions and a task summary built from the current run's tool results. Both profiles use the same retrieval and payout code. The application defaults to `prompt`, and the evaluation CLI defaults to `baseline`. Set `CLAIM_PROFILE=baseline` on the application to use the earlier behavior.
+
+```bash
+uv run -m evals.run --set queue --profile baseline
+uv run -m evals.run --set queue --profile prompt
+uv run -m evals.compare BEFORE_ID AFTER_ID
+```
+
+The default scripted model validates execution and scoring. Use the same OpenRouter model and retrieval configuration with `--model real` to evaluate decision quality. The reports retain the prompt fingerprint, claim limits and retrieval configuration.
+
+Measured on 2026-11-30 with the scripted model, the `queue` set and medical documents off. Both profiles used local BM25 retrieval.
+
+| Profile | Run | Instructions | Runs succeeded | Decision and payout match |
+|---|---|---|---|---|
+| Baseline | `6e1e83837e81` | `c72cb47fab0d` | 35/35 | 11/35 |
+| Prompt | `0995616d286d` | `57ce1b883329` | 35/35 | 11/35 |
+
+The correct decision and payout count is fixed by the scripted model. The regression tests also check that the task summary follows the sections read and separates customer text from the generated task message.

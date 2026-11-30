@@ -143,6 +143,7 @@ def report(meta: dict[str, Any], scored: dict[str, Any]) -> str:
         f"  model {meta['model']}, instructions {meta['fingerprint']},"
         f" medical documents to the model: {'on' if meta['medical'] else 'off'}",
         f"  claims scored: {scored['n']}",
+        f"  profile: {meta['configuration']['profile']}",
         "  These figures describe synthetic, single-handler labels. None of them is"
         " a significance test.",
         "",

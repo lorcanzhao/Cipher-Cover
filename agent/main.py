@@ -28,7 +28,7 @@ from langgraph.config import get_config
 from langgraph.types import Command
 from pydantic import BaseModel, Field, SecretStr
 
-from agent import checkpoints, graph, tracing
+from agent import checkpoints, claim_context, graph, tracing
 
 
 def load_settings(path: str | None = None) -> None:
@@ -217,20 +217,20 @@ def list_sections(source: Literal["wording", "manual"]) -> Any:
 
 @tool
 def search_sections(topics: list[str]) -> Any:
-    """Find required and optional sections using the claim type and known topics."""
+    """Find section references for approved topics. Use read_section for the text."""
     return call("POST", f"/api/runs/{run_id()}/sections/search", {"topics": topics})
 
 
 @tool
 def read_section(source: Literal["wording", "manual"], number: int) -> Any:
-    """Read one section of the policy wording or the claims manual."""
+    """Read a numbered wording or manual section before relying on it in a decision."""
     path = f"/api/documents/{source}/sections/{number}"
     return call("GET", path, params={"run_id": run_id()})
 
 
 @tool
 def calculate_payout(claim_id: str, lines: list[Line], paid_by_others: float) -> Any:
-    """Work out the payout for the lines to pay, under section 10 of the wording."""
+    """Calculate the final payout from eligible items and third-party payments."""
     body = {
         "run_id": run_id(),
         "lines": [Line.model_validate(line).model_dump() for line in lines],
@@ -371,6 +371,7 @@ def report(
 
 def claim_graph(llm: BaseChatModel) -> Any:  # noqa: ANN401 - a compiled graph
     """Build the claim agent's graph on this model, with today's instructions."""
+    profile = claim_context.profile()
     return graph.build(
         llm,
         TOOLS,
@@ -380,6 +381,7 @@ def claim_graph(llm: BaseChatModel) -> Any:  # noqa: ANN401 - a compiled graph
         pay=pay,
         checkpointer=checkpoints.saver(),
         reads=READS,
+        profile=profile,
     )
 
 

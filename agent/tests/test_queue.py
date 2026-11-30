@@ -57,10 +57,15 @@ def test_a_capped_run_works_three_claims(monkeypatch):
 
 
 def test_each_claim_gets_a_fresh_claim_agent(monkeypatch):
+    monkeypatch.setenv("CLAIM_PROFILE", "prompt")
     claim_llm = ScriptedModel()
     run = run_with(monkeypatch, 2, QueueScript(), claim_llm)
     firsts = [prompt[1].text for prompt in claim_llm.prompts if len(prompt) == 2]
-    assert firsts == ["Claim CLM-1001", "Claim CLM-1002"]
+    assert [task.splitlines()[0] for task in firsts] == [
+        "Claim CLM-1001",
+        "Claim CLM-1002",
+    ]
+    assert all('"stage":"intake"' in task for task in firsts)
     for prompt in claim_llm.prompts:
         assert len(set(re_claims(prompt))) == 1
     for attempt in run["attempts"]:

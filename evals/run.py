@@ -28,10 +28,11 @@ from typing import Any
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 
-from agent import main, tracing
+from agent import claim_context, main, tracing
 from agent.stub import ScriptedModel
 from backend import claims, clock, db, runs, seed
 from backend.main import app
+from backend.retrieval_models import configured
 from evals import datasets, score, store
 from evals.datasets import Dataset
 
@@ -160,6 +161,7 @@ def evaluate(  # noqa: PLR0913 - each is one switch of the command line
     limit: int = 0,
     medical: bool = False,
     keep: bool = True,
+    profile: str = "baseline",
 ) -> dict[str, Any]:
     """Run and score one set, store the result, and return it with the report."""
     data = datasets.load(name)
@@ -177,7 +179,6 @@ def evaluate(  # noqa: PLR0913 - each is one switch of the command line
         "provenance": data.provenance,
         "labeller": datasets.LABELLER,
         "model": main.label(llm),
-        "fingerprint": claims.instructions()["fingerprint"],
         "medical": medical,
         "tiny": tiny,
         "started_at": clock.stamp(),
@@ -185,14 +186,25 @@ def evaluate(  # noqa: PLR0913 - each is one switch of the command line
     retrieval = environment(RAG_EMBEDDING_MODEL="", RAG_RERANK_MODEL="")
     with (
         retrieval if isinstance(llm, ScriptedModel) else nullcontext(),
+        environment(CLAIM_PROFILE=profile),
         backend_for(data, medical),
     ):
         with db.connect() as conn:
             company = db.reference(conn, "company", TENANT)
         seconds = company["agent_run_timeout_seconds"]
+        embedding, reranker = configured()
+        meta["fingerprint"] = claims.instructions()["fingerprint"]
+        meta["configuration"] = {
+            "profile": profile,
+            "embedding": embedding,
+            "reranker": reranker,
+            "claim_timeout_seconds": seconds,
+            "claim_step_limit": main.setting("CLAIM_STEP_LIMIT", 30),
+        }
         outcomes = [work(claim_id, llm, seconds) for claim_id in ids]
     limit_cents = db.cents(company["payout_approval_limit"])
     scores = score.score(data.labels, outcomes, limit_cents)
+    scores["configuration"] = meta["configuration"]
     meta["ended_at"] = clock.stamp()
     rows = [
         o
@@ -220,6 +232,7 @@ def main_cli(argv: list[str] | None = None) -> dict[str, Any]:
     )
     parser.add_argument("--set", default="queue", choices=sorted(datasets.SETS))
     parser.add_argument("--model", default="stub", choices=["stub", "real"])
+    parser.add_argument("--profile", choices=claim_context.PROFILES, default="baseline")
     parser.add_argument("--tiny", action="store_true", help="only the tiny subset")
     parser.add_argument("--limit", type=int, default=0, help="at most this many claims")
     parser.add_argument("--medical", default="off", choices=["on", "off"])
@@ -231,6 +244,7 @@ def main_cli(argv: list[str] | None = None) -> dict[str, Any]:
         tiny=args.tiny,
         limit=args.limit,
         medical=args.medical == "on",
+        profile=args.profile,
     )
     tracing.flush()
     print(result["report"])

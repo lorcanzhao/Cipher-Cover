@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -212,6 +213,10 @@ def instructions() -> dict[str, str]:
     """Return the instructions for running the queue and for working a claim."""
     queue = (INSTRUCTIONS / "instructions_queue.md").read_text(encoding="utf-8")
     claim = (INSTRUCTIONS / "instructions_claim.md").read_text(encoding="utf-8")
+    if os.getenv("CLAIM_PROFILE", "prompt") != "baseline":
+        claim += "\n" + (INSTRUCTIONS / "instructions_claim_context.md").read_text(
+            encoding="utf-8"
+        )
     digest = hashlib.sha256((queue + claim).encode()).hexdigest()
     return {"queue": queue, "claim": claim, "fingerprint": digest[:12]}
 

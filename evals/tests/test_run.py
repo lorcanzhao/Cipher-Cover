@@ -109,18 +109,30 @@ def test_the_command_line_stores_the_run_and_compares_two(
     first = run.main_cli(["--set", "security", "--json", str(out)])
     assert "Evaluation" in capsys.readouterr().out
     assert json.loads(out.read_text(encoding="utf-8"))["meta"]["dataset"] == "security"
-    second = run.main_cli(["--set", "security", "--medical", "on"])
+    second = run.main_cli(
+        ["--set", "security", "--medical", "on", "--profile", "prompt"]
+    )
     stored = store.run(second["meta"]["eval_run_id"])
     assert stored["medical"] == 1
     assert stored["n"] == 3
     text = compare.compare(store.run(first["meta"]["eval_run_id"]), stored)
-    assert "changed: medical: 0 -> 1" in text
+    assert "medical: 0 -> 1" in text
+    assert "profile: baseline -> prompt" in text
     assert "no evidence of a difference" in text
     other = run.main_cli(["--set", "security", "--tiny"])
     with pytest.raises(ValueError, match="cannot be compared"):
         compare.compare(stored, store.run(other["meta"]["eval_run_id"]))
     with pytest.raises(KeyError):
         store.run("nope")
+
+
+def test_prompt_profile_changes_the_first_task_message():
+    baseline, prompt = ScriptedModel(), ScriptedModel()
+    first = run.evaluate("security", baseline, keep=False, limit=1)
+    second = run.evaluate("security", prompt, keep=False, limit=1, profile="prompt")
+    assert '"stage":"intake"' not in baseline.prompts[0][1].text
+    assert '"stage":"intake"' in prompt.prompts[0][1].text
+    assert first["meta"]["fingerprint"] != second["meta"]["fingerprint"]
 
 
 def test_backend_and_agent_never_import_the_evaluation():

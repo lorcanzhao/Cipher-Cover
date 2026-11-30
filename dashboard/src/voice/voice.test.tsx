@@ -124,7 +124,9 @@ it("highlights a sign-off but never signs off by itself", async () => {
   });
   expect(row.className).toContain("highlight");
   const confirm = within(row).getByRole("button", { name: /Confirm sign-off/ });
-  expect(document.activeElement).toBe(confirm);
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(confirm);
+  });
   expect(calls.some((c) => c.key.includes("/sign-off"))).toBe(false);
 });
 

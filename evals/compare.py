@@ -15,7 +15,7 @@ from typing import Any
 from evals import store
 from evals.stats import overlap
 
-SAME = ("dataset", "version", "sha256", "tiny")
+SAME = ("dataset", "version", "sha256", "tiny", "n")
 COMPARED = ("model", "fingerprint", "medical")
 
 
@@ -30,6 +30,13 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> str:
     changes = [
         f"{k}: {before[k]} -> {after[k]}" for k in COMPARED if before[k] != after[k]
     ]
+    before_config = before["scores"].get("configuration", {})
+    after_config = after["scores"].get("configuration", {})
+    changes.extend(
+        f"{key}: {before_config[key]} -> {after_config[key]}"
+        for key in sorted(before_config.keys() & after_config.keys())
+        if before_config[key] != after_config[key]
+    )
     lines = [
         f"Comparing {before['eval_run_id']} with {after['eval_run_id']}"
         f" on {before['dataset']} v{before['version']}",
@@ -52,6 +59,10 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> str:
             f"  {name:<32} {left['k']}/{left['n']} -> {right['k']}/{right['n']}"
             f"  ({verdict})"
         )
+    for name in ("seconds_per_claim", "tokens_per_claim"):
+        left = before["scores"]["continuous"][name]["median"]
+        right = after["scores"]["continuous"][name]["median"]
+        lines.append(f"  median {name:<25} {left} -> {right}")
     return "\n".join(lines)
 
 

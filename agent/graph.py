@@ -32,6 +32,8 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 from pydantic import ValidationError
 
+from agent import claim_context
+
 Retry = Callable[[Callable[[], BaseMessage]], BaseMessage]
 Pay = Callable[[str, float], Any]
 # Reads at once: the backend has three database connections to serve them.
@@ -93,17 +95,22 @@ class Nodes:
         retry: Retry,
         pay: Pay,
         reads: frozenset[str] = frozenset(),
+        profile: str = "baseline",
     ) -> None:
         self.bound = llm.bind_tools(tools)
         self.tools = {t.name: t for t in tools}
         self.prompt, self.limit, self.retry, self.pay = prompt, limit, retry, pay
         self.reads = reads
+        self.profile = profile
 
     def think(self, state: ClaimState) -> dict[str, Any]:
         """Ask the model for its next step, within the limit on model calls."""
         if state["model_calls"] >= self.limit:
             raise StepLimit(f"The claim reached its limit of {self.limit} model calls.")
-        messages = [SystemMessage(self.prompt), *state["messages"]]
+        history = state["messages"]
+        if self.profile != "baseline":
+            history = claim_context.messages(history, state["claim_id"])
+        messages = [SystemMessage(self.prompt), *history]
         message = self.retry(lambda: self.bound.invoke(messages))
         return {"messages": [message], "model_calls": state["model_calls"] + 1}
 
@@ -168,9 +175,19 @@ def build(  # noqa: PLR0913 - the graph's parts, each named
     pay: Pay,
     checkpointer: BaseCheckpointSaver[str],
     reads: frozenset[str] = frozenset(),
+    profile: str = "baseline",
 ) -> CompiledStateGraph[ClaimState, None, ClaimState, ClaimState]:
     """Build the claim agent's graph. Tools named in reads only read."""
-    nodes = Nodes(llm, tools, prompt, limit=limit, retry=retry, pay=pay, reads=reads)
+    nodes = Nodes(
+        llm,
+        tools,
+        prompt,
+        limit=limit,
+        retry=retry,
+        pay=pay,
+        reads=reads,
+        profile=profile,
+    )
     graph = StateGraph(ClaimState)
     graph.add_node("think", nodes.think)
     graph.add_node("act", nodes.act)
