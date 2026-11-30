@@ -67,6 +67,10 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> str:
     right_skills = after["scores"].get("skills_loaded", {})
     if left_skills or right_skills:
         lines.append(f"  skills loaded: {left_skills} -> {right_skills}")
+    for label in ("refer->approve", "refer->decline"):
+        left = before["scores"]["confusion"].get(label, 0)
+        right = after["scores"]["confusion"].get(label, 0)
+        lines.append(f"  {label:<32} {left} -> {right}")
     return "\n".join(lines)
 
 

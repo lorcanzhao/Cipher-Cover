@@ -191,6 +191,11 @@ def test_search_combines_embeddings_and_bm25_then_uses_reranker(monkeypatch):
     result = client.post(path, **args).json()
     assert result["retrieval"] == "hybrid"
     assert result["reranker"] == "test-reranker"
+    assert result["query"] == "trip delay meals without receipts"
+    assert result["rankings"]["bm25"][0] == "manual-10"
+    assert result["rankings"]["embedding"][0] == "wording-12"
+    assert result["rankings"]["fused"]
+    assert result["rankings"]["reranked"][0] == "wording-12"
     assert result["candidates"][0]["id"] == "wording-12"
     assert result["required"][0]["id"] == "wording-3"
     assert client.post(path, **args).json() == result
@@ -215,4 +220,6 @@ def test_search_falls_back_when_retrieval_providers_are_unavailable(monkeypatch)
     assert response.status_code == 200
     assert response.json()["retrieval"] == "bm25"
     assert response.json()["reranker"] is None
+    assert response.json()["rankings"]["embedding"] == []
+    assert response.json()["rankings"]["reranked"] is None
     assert response.json()["candidates"][0]["id"] == "manual-10"

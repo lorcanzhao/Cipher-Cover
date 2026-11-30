@@ -31,6 +31,7 @@ from langchain_core.language_models import BaseChatModel
 from agent import claim_context, main, tracing
 from agent.stub import ScriptedModel
 from backend import claims, clock, db, runs, seed
+from backend import store as claim_store
 from backend.main import app
 from backend.retrieval_models import configured
 from evals import datasets, score, store
@@ -131,10 +132,19 @@ def work(claim_id: str, llm: BaseChatModel, seconds: float) -> dict[str, Any]:
             "SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE claim_id = ?",
             (claim_id,),
         ).fetchone()[0]
+        sections_read = claim_store.read_sections(conn, run_id)
+    trace = runs.events(run_id)
     return {
+        "trace_id": run_id,
+        "tools_called": [e["name"] for e in trace if e["kind"] == "tool_call"],
+        "retrieval_trace": [
+            json.loads(e["detail"]["result"])
+            for e in trace
+            if e["kind"] == "tool_result" and e["name"] == "search_sections"
+        ],
         "skills_loaded": [
             {"id": e["detail"]["skill_id"], "version": e["detail"]["skill_version"]}
-            for e in runs.events(run_id)
+            for e in trace
             if "skill_version" in e["detail"]
         ],
         "claim_id": claim_id,
@@ -144,8 +154,10 @@ def work(claim_id: str, llm: BaseChatModel, seconds: float) -> dict[str, Any]:
         "seconds": round(took, 3),
         "state": claim["state"],
         "decision": decision["decision"] if decision else "",
+        "reason": decision["reason"] if decision else "",
         "payout_cents": decision["payout_cents"] if decision else 0,
         "sections": json.loads(decision["sections"]) if decision else [],
+        "sections_read": sections_read,
         "evidence_sections": [
             s["id"] for s in json.loads(decision["evidence"] if decision else "[]")
         ],

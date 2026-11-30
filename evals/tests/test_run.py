@@ -108,7 +108,14 @@ def test_the_command_line_stores_the_run_and_compares_two(
     out = tmp_path / "scores.json"
     first = run.main_cli(["--set", "security", "--json", str(out)])
     assert "Evaluation" in capsys.readouterr().out
-    assert json.loads(out.read_text(encoding="utf-8"))["meta"]["dataset"] == "security"
+    exported = json.loads(out.read_text(encoding="utf-8"))
+    assert exported["meta"]["dataset"] == "security"
+    row = exported["rows"][0]
+    assert row["trace_id"]
+    assert "search_sections" in row["tools_called"]
+    assert row["retrieval_trace"][0]["rankings"]["bm25"]
+    assert row["sections_read"] == ["wording-10"]
+    assert row["evidence_sections"] == ["wording-10"]
     second = run.main_cli(
         ["--set", "security", "--medical", "on", "--profile", "prompt"]
     )
@@ -119,6 +126,7 @@ def test_the_command_line_stores_the_run_and_compares_two(
     assert "medical: 0 -> 1" in text
     assert "profile: baseline -> prompt" in text
     assert "no evidence of a difference" in text
+    assert "refer->approve" in text
     other = run.main_cli(["--set", "security", "--tiny"])
     with pytest.raises(ValueError, match="cannot be compared"):
         compare.compare(stored, store.run(other["meta"]["eval_run_id"]))

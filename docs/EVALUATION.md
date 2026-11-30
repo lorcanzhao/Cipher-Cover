@@ -158,3 +158,26 @@ uv run -m evals.compare BEFORE_ID AFTER_ID
 ```
 
 The exported rows include skill IDs and versions. The scripted queue model uses its fixed tools, so the online comparison is needed to measure how the model uses the guides and whether decisions improve. The skill regression uses authored calls to verify permitted and refused loads against the case Trace.
+
+## Retrieval benchmark and badcase
+
+The fixed retrieval set has seven authored queries. Six have labelled optional candidates. Recall@3 measures the fraction of those labelled sections found in the top three, Precision@3 divides hits by three, and MRR@3 reflects the first relevant rank. Full-evidence recall includes the fixed required sections.
+
+```bash
+uv run -m evals.retrieval --mode bm25 --query-profile baseline
+uv run -m evals.retrieval --mode bm25 --query-profile current
+uv run --env-file .env -m evals.retrieval --mode hybrid --query-profile current
+```
+
+The baseline switches off the controlled expansion of `conflicting_evidence`. The query set, wording, manual and BM25 implementation are the same. Use `--json FILE` to keep the per-query results. The hybrid mode requires both external providers and rejects a run that falls back to BM25 or skips reranking.
+
+| BM25 query | Recall@3 | Precision@3 | MRR@3 | Full-evidence recall |
+|---|---:|---:|---:|---:|
+| Original wording | 0.6667 | 0.2222 | 0.5833 | 0.8571 |
+| With the conflict topic expanded | 1.0000 | 0.3333 | 0.9167 | 1.0000 |
+
+On `trip-delay-conflict`, the original candidates were `wording-1`, `manual-7` and `manual-10`. The expected `manual-8` was absent. The query said “conflicting evidence” and the manual used “story and the documents disagree.” Adding those terms to the controlled query moved `manual-8` to rank 1. The same fix moved it to rank 1 for `medical-document-conflict`. Both cases enter the fixed retrieval regression. The benchmark includes the cases used to develop the fix.
+
+The search result in the case Trace includes the query, the top three from BM25 and embeddings, the fused order, and the reranked order when reranking ran. An evaluation exported with `--json` includes those results, tool order, sections read, cited evidence, skill versions and the decision per case. The comparison prints the counts of cases that should have been referred but were approved or declined.
+
+The end-to-end evaluator also ran the 35-case queue with the current query profile and medical documents off on 2026-11-30. All three scripted profiles ran with BM25 and completed 35/35 cases, matched both decision and payout on 11/35 cases, and retained complete citation snapshots for 35/35. The runs were `3198bdd673bc` (baseline), `e3d3a76bde23` (prompt), and `d809f8ea8890` (skills). These counts verify the workflow and scoring with a fixed script. Online hybrid metrics and real-model prompt and skill effects are pending OpenRouter credentials.

@@ -36,6 +36,7 @@ CANDIDATES = 8
 RETURNED = 3
 RRF_CONSTANT = 60
 WORDS = re.compile(r"[a-z0-9]+")
+TOPIC_TERMS = {"conflicting_evidence": "conflicting evidence story documents disagree"}
 log = logging.getLogger(__name__)
 
 
@@ -47,18 +48,31 @@ class Reference(TypedDict):
     title: str
 
 
+class Rankings(TypedDict):
+    bm25: list[str]
+    embedding: list[str]
+    fused: list[str]
+    reranked: list[str] | None
+
+
 class Suggestions(TypedDict):
     wording_version: str
+    query: str
     required: list[Reference]
     candidates: list[Reference]
     retrieval: Literal["hybrid", "bm25"]
     reranker: str | None
+    rankings: Rankings
 
 
-def query_for(claim_type: str, topics: list[Topic]) -> str:
+def query_for(
+    claim_type: str, topics: list[Topic], *, expand_topics: bool = True
+) -> str:
     """Build a query entirely from known insurance categories."""
     benefit = claim_type if claim_type in BENEFITS else "travel_insurance"
-    return " ".join([benefit, *sorted(set(topics) & TOPICS)]).replace("_", " ")
+    terms = TOPIC_TERMS if expand_topics else {}
+    words = [terms.get(topic, topic) for topic in sorted(set(topics) & TOPICS)]
+    return " ".join([benefit, *words]).replace("_", " ")
 
 
 def bm25(query: str, chunks: list[Section]) -> list[str]:
@@ -101,7 +115,13 @@ def fuse(*rankings: list[str]) -> list[str]:
     return sorted(scores, key=lambda key: (-scores[key], key))
 
 
-def suggest(claim_type: str, topics: list[Topic], wording_version: str) -> Suggestions:
+def suggest(
+    claim_type: str,
+    topics: list[Topic],
+    wording_version: str,
+    *,
+    expand_topics: bool = True,
+) -> Suggestions:
     """Return required sections and ranked candidates, with no rule text."""
     chunks = sections("wording") + sections("manual")
     by_id = {s["id"]: s for s in chunks}
@@ -110,7 +130,7 @@ def suggest(claim_type: str, topics: list[Topic], wording_version: str) -> Sugge
         required.insert(0, f"wording-{benefit}")
     if "repeat_claims" in topics:
         required.append("manual-9")
-    query = query_for(claim_type, topics)
+    query = query_for(claim_type, topics, expand_topics=expand_topics)
     optional = [s for s in chunks if s["id"] not in required]
     lexical = bm25(query, optional)
     dense: list[str] = []
@@ -139,10 +159,17 @@ def suggest(claim_type: str, topics: list[Topic], wording_version: str) -> Sugge
             log.warning("Section reranker unavailable. Using the retrieval order.")
     return {
         "wording_version": wording_version,
+        "query": query,
         "required": [entry(by_id[k]) for k in required if k in by_id],
         "candidates": [entry(by_id[k]) for k in ranked],
         "retrieval": "hybrid" if dense else "bm25",
         "reranker": rerank_model if used_reranker else None,
+        "rankings": {
+            "bm25": lexical[:RETURNED],
+            "embedding": dense[:RETURNED],
+            "fused": fused[:RETURNED],
+            "reranked": ranked if used_reranker else None,
+        },
     }
 
 

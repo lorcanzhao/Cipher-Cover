@@ -53,6 +53,11 @@ test("a decided claim shows the sections it read and relied on", async ({
     drawer.getByRole("list", { name: "Sections read" }),
   ).toContainText("wording-10");
   await expect(drawer.getByText(/Attempt \d · succeeded/)).toBeVisible();
+  const search = drawer
+    .getByRole("list", { name: "Trace", exact: true })
+    .getByText(/"rankings"/);
+  await expect(search).toContainText('"bm25"');
+  await expect(search).toContainText('"embedding"');
 });
 
 test("Stop ends the run after the claim in hand", async ({ page }) => {
